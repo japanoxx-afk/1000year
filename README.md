@@ -4,7 +4,7 @@
 
 ## 실행
 
-`MMyth_launcher_버전.exe`(예: `MMyth_launcher_0.7.3.exe`)를 실행하고 `MMyth.exe`가 있는 게임 폴더를 선택합니다. 런처는 게임의 `MMyth.exe`에서 아이콘을 가져와 같은 아이콘으로 표시됩니다. EXE 안에 호환 DLL, 패치 레시피와 업데이트 설치 도구가 들어 있습니다.
+`MMyth_launcher_버전.exe`(예: `MMyth_launcher_0.7.4.exe`)를 실행하고 `MMyth.exe`가 있는 게임 폴더를 선택합니다. 런처는 게임의 `MMyth.exe`에서 아이콘을 가져와 같은 아이콘으로 표시됩니다. EXE 안에 호환 DLL, 패치 레시피와 업데이트 설치 도구가 들어 있습니다.
 
 - **1280×720 내부 해상도 (16:9)**: 지형을 1280×720 전체에 그립니다. 오른쪽 HUD는 오른쪽 아래에 겹쳐 표시하며 자원 아이콘과 수치는 화면 오른쪽 끝에 표시합니다. 새 설치의 기본 선택입니다.
 - **800×600 내부 해상도**: 지형을 800×600 전체에 그리고 HUD는 오른쪽 아래에 배치합니다. 화면 꽉 채우기와 함께 쓰면 와이드 모니터에서도 여백 없이 표시됩니다.
@@ -108,3 +108,14 @@ Windows의 .NET Framework 4.x 컴파일러와 Visual Studio C++ x86 빌드 도�
 모든 시나리오, 장시간 전투, 멀티플레이 동기화와 모든 DPI/모니터 조합까지 검증한 것은 아닙니다. 지형 캐시는 안전한 전체 다시 그리기를 사용하므로 저사양 환경에서는 확대 모드보다 부하가 커질 수 있습니다. 내부 구현과 재생성 절차는 [analysis/RESOLUTION.md](analysis/RESOLUTION.md)를 참고하세요.
 
 cnc-ddraw는 MIT 라이선스이며 `third-party/LICENSE.cnc-ddraw`를 동봉합니다.
+
+## 공유기 중계
+
+DirectPlay 대전은 양방향 접속이라 공유기 뒤의 플레이어는 포트를 열어야 했다. 런처가 실행한 게임의 엔진(`native/relay.h`)은
+DirectPlay 모듈(dpwsockx/dplayx)의 소켓만 가로채 NAS 중계 서버(`server/relay.py`)를 거쳐 연결한다.
+
+- TCP: DirectPlay 의 접속은 로컬 브리지 → 중계 스트림 → 상대 엔진이 자기 DirectPlay 포트(127.0.0.1)에 연결. 상대 주소는 accept/getpeername 이 중계 주소로 돌려준다.
+- UDP: 제어 연결 안에 실어 보내고, 받는 쪽은 127.0.0.1 도우미 소켓에서 DirectPlay 포트로 전달, recvfrom 이 보낸 사람 주소를 돌려준다.
+- 플레이어 주소 = 중계 서버가 본 IP (HQ넷 로비가 방장 IP 로 알려 주는 값, 직접 입력하는 공인 IP 와 같다). 상대가 중계에 없으면 직접 연결.
+- 상대 엔진이 DirectPlay 포트로 보고한 포트만 닿을 수 있다 (다른 서비스로의 중계 불가).
+- 배포: `deploy/relay/NAS_DEPLOY.md`. 시험: `python tests/test_relay.py`, Windows 에서 `tests\run-relay-client.cmd` (엔진 코드를 두 프로세스로 실행).

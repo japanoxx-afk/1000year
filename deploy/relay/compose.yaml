@@ -1,0 +1,54 @@
+# 천년의신화 DirectPlay 중계 서버 — Portainer 스택 (라크무·삼국지천명2 서버와 같은 방식)
+#
+# 이미지 빌드 없음: python:3.12-slim 이 NAS 볼륨의 relay.py 를 그대로 실행한다 (표준 라이브러리만).
+#   코드:   game-servers/1000year-relay/app/relay.py
+#   데이터: game-servers/1000year-relay/data/   (relay.log)
+#   업데이트 = File Station 에서 app/relay.py 교체 + 컨테이너 재시작.
+#
+# 포트 (공유기가 30000~30999 를 VM 으로 전달):
+#   TCP 30614  중계 (런처 기본값 akansas.synology.me:30614) — 공유기 전달 필요
+#   TCP 30615  상태 확인 /healthz — 공유기에 열 필요 없음
+#
+# network_mode: host — 중계는 플레이어를 "서버가 본 IP" 로 구분한다. 포트 매핑(ports:)을 쓰면
+# 모든 접속자가 도커 게이트웨이 IP 하나로 보여 플레이어를 구분할 수 없다.
+# RELAY_PUBLIC_IP: NAS 와 같은 공유기 안에서 접속하는 플레이어를 바깥 플레이어가 부르는 공인 IP.
+#   (공인 IP 가 바뀌면 고친다. 비워 두면 같은 공유기 안 플레이어는 바깥 플레이어와 중계되지 않는다.)
+
+name: 1000year-relay
+
+services:
+  relay:
+    image: python:3.12-slim
+    container_name: 1000year-relay
+    restart: unless-stopped
+    network_mode: host
+    working_dir: /mnt/game-servers/1000year-relay/app
+    command: ["python", "-u", "relay.py", "--bind", "0.0.0.0", "--port", "30614", "--http-port", "30615",
+              "--data", "/mnt/game-servers/1000year-relay/data"]
+    environment:
+      TZ: Asia/Seoul
+      PYTHONDONTWRITEBYTECODE: "1"
+      RELAY_PUBLIC_IP: ${RELAY_PUBLIC_IP:-112.159.73.235}
+    volumes:
+      - game_servers_data:/mnt/game-servers
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:30615/healthz', timeout=5).status == 200 else 1)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+volumes:
+  game_servers_data:
+    external: true

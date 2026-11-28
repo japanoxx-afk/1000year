@@ -18,6 +18,8 @@ if($LASTEXITCODE -ne 0){throw 'Replay library test compilation failed'}
 if($LASTEXITCODE -ne 0){throw 'Replay library tests failed'}
 & tests\run-replay-native.cmd
 if($LASTEXITCODE -ne 0){throw 'Native replay tests failed'}
+& tests\run-relay-client.cmd
+if($LASTEXITCODE -ne 0){throw 'Relay tests failed'}
 & scripts\build.ps1
 & tests\Test-Installer.ps1
 } finally {Pop-Location}

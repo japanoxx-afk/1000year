@@ -3,7 +3,13 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #define _CRT_SECURE_NO_WARNINGS
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#include <iphlpapi.h>
 #include <windows.h>
+#include <cstdarg>
+#include <map>
+#include <set>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -320,6 +326,7 @@ void dumpObserverFrame(){
 }
 #endif
 #include "local_ui.h"
+#include "relay.h"
 uint32_t __cdecl observerHud(){serviceBattleMusic();attachLocalInput();confineCursor();updateWallDrag();logSpell();ObserverView view;
 #ifdef MYTH_PERF_TEST
  auto started=counterNow();drawResources();profileRender(1,started);started=counterNow();drawTimer();profileRender(2,started);
@@ -653,6 +660,7 @@ bool install(){
 #ifdef MYTH_HUD_TEST
   if(!jump(0x470cd1,(void*)loopHook,7)||!jump(0x48d170,(void*)pathHook,5))return false;
 #endif
+  relay::start();
   status("HUD_READY");return true;
  }
  if(playback){
@@ -715,6 +723,7 @@ bool install(){
 #endif
  if(!jump(0x470cd1,(void*)loopHook,7)||!patch(0x46c6a9,timer,5)||!patch(0x46c69c,call,5)||!jump(0x48d170,(void*)pathHook,5)||
     !jump(0x4353a1,(void*)packetHook,6)||!jump(0x435356,(void*)queueHook,7)||!jump(0x46c5a0,(void*)advanceHook,8))return false;
+ if(!playback)relay::start();
  status("READY");return true;
 }
 }
