@@ -239,6 +239,39 @@ void drawResources(){
 // Keep the native map traversal/depth order, but draw observer sprites using
 // the owner's daylight palette, bypassing the local-player cached fog tint.
 bool observerUnitEligible(uintptr_t u){return mem<int32_t>(u+0x9c)>0&&mem<uint8_t>(u+0x324)==1&&mem<uint8_t>(u+0x76)<8;}
+// The minimap plots a unit (0049DA70 -> 00463330) only while its local-player
+// flag +20 is 1. The placement update (004182D7..00418372) derives that flag
+// from the recorder's fog, so enemy dots vanished outside that player's vision,
+// most visibly at night. Set it for the minimap/selection stage only.
+struct ObserverDots {
+ struct Saved {uintptr_t unit;uint32_t shown;};
+ std::vector<Saved> saved;
+ ObserverDots(){if(!playback||(!active&&!completed)||failed)return;
+  for(unsigned id=1;id<1200;++id){uintptr_t u=0x7ca6e8+id*2308;
+   if(!mem<uint16_t>(0xa79620+id*2)||!observerUnitEligible(u))continue;
+   saved.push_back({u,mem<uint32_t>(u+0x20)});mem<uint32_t>(u+0x20)=1;
+  }
+ }
+ ~ObserverDots(){for(const auto& v:saved)mem<uint32_t>(v.unit+0x20)=v.shown;}
+};
+// Player names (8 x 15 bytes at 7A0D38) are not part of a save. The native
+// loader (0048DA02) resets every slot to the "computer" label and then writes
+// the local profile name into slot 0, so a replay showed opponents as computers.
+// Record the table when a recording starts and put it back after the restore.
+bool playerPresent(unsigned slot){unsigned nation=mem<uint8_t>(0xb137bc+slot*0x33d4);return nation&&nation!=6;}
+bool playerHuman(unsigned slot){return playerPresent(slot)&&!mem<uint8_t>(0xb137bc+slot*0x33d4+2);}
+void saveNames(){FILE* f=_wfopen((root+L"\\names.bin").c_str(),L"wb");if(f){fwrite((void*)0x7a0d38,1,120,f);fclose(f);}}
+void restoreNames(){
+ uint8_t names[120];bool recorded=false;FILE* f=_wfopen((root+L"\\names.bin").c_str(),L"rb");
+ if(f){recorded=fread(names,1,120,f)==120;fclose(f);}
+ unsigned humans=0;for(unsigned i=0;i<8;++i)if(playerHuman(i))++humans;
+ for(unsigned i=0;i<8;++i){char* name=(char*)(0x7a0d38+i*15);
+  if(recorded){if(names[i*15]){memcpy(name,names+i*15,15);name[14]=0;}continue;}
+  // Recordings made before names were stored: the loader's slot-0 name is only
+  // right when one human played. Label several humans by slot (CP949 text).
+  if(humans>1&&playerHuman(i))sprintf_s(name,15,"\xc7\xc3\xb7\xb9\xc0\xcc\xbe\xee %u",i+1);
+ }
+}
 uint32_t __fastcall observerUnitSprite(void* self,void*){
  uintptr_t u=(uintptr_t)self;
  if(!playback||(!active&&!completed)||failed||!observerUnitEligible(u))return ((uint32_t(__thiscall*)(void*))0x4069b0)(self);
@@ -307,7 +340,11 @@ uint32_t __cdecl observerBackground(){ObserverView view;
 #endif
 auto result=((uint32_t(__cdecl*)())0x46bda0)();return result;}
 uint32_t __cdecl observerUnits(){ObserverView view;ObserverUnits units;auto result=((uint32_t(__cdecl*)())0x46be00)();return result;}
-uint32_t __cdecl observerSelection(){ObserverView view;auto result=((uint32_t(__cdecl*)())0x46bea0)();return result;}
+uint32_t __cdecl observerSelection(){ObserverView view;ObserverDots dots;auto result=((uint32_t(__cdecl*)())0x46bea0)();return result;}
+// The unit under the cursor (0046D590, called once at 0046E3E0) skips unexplored
+// tiles and units whose local visibility byte +1C is 0 (00463680), so enemy
+// units and buildings could be clicked only inside the recorder's vision.
+uint32_t __cdecl observerHover(){ObserverView view;ObserverUnits units;return ((uint32_t(__cdecl*)())0x46d590)();}
 #if defined(MYTH_OBSERVER_CAMERA_TEST) || defined(MYTH_HUD_TEST)
 void dumpObserverFrame(){
  static unsigned rendered=0;++rendered;if(rendered!=60&&rendered!=200&&rendered!=400)return;
@@ -377,6 +414,7 @@ void begin(){
   // Save files include the recorder's minimap origin. Rebind local UI after
   // loading so a wide-screen checkpoint cannot draw beyond a smaller surface.
   ((void(__thiscall*)(void*))0x49de70)((void*)0x7a2ce8);
+  restoreNames();
  }else{
   // Saving emits a UI notification packet. Preserve the queue around that call.
   uint8_t queue[0x34c];memcpy(queue,(void*)(0xa6e9a8+0x6cc),sizeof(queue));
@@ -388,6 +426,7 @@ void begin(){
   output=_wfopen(path.c_str(),L"wb");if(!output){fail("ERROR: cannot create recording");return;}
   setvbuf(output,nullptr,_IOFBF,1024*1024);
   write("MYTHRP01",8);
+  saveNames();
  }
  active=true;status(playback?"PLAYING":"RECORDING");
  if(playback){FILE* f=_wfopen((root+L"\\timing.txt").c_str(),L"rb");if(f){unsigned n=0;if(fscanf(f,"%u",&n)==1&&n>=10&&n<=1000)tickMilliseconds=n;fclose(f);}}
@@ -706,6 +745,10 @@ bool install(){
   for(auto site: {std::pair<uintptr_t,uintptr_t>{0x46be1a,(uintptr_t)observerMapUnits},{0x480c84,(uintptr_t)observerUnitSprite},{0x480dba,(uintptr_t)observerUnitSprite},{0x46c68d,(uintptr_t)observerFog},{0x471f02,(uintptr_t)observerBackground},{0x471f62,(uintptr_t)observerUnits},{0x471f85,(uintptr_t)observerSelection},{0x471fa8,(uintptr_t)observerHud}}){
    uint8_t code[5]={0xe8};mem<int32_t>((uintptr_t)code+1)=(int32_t)(site.second-site.first-5);if(!patch(site.first,code,5))return false;
   }
+ }
+ // Optional: older replay recipes may have changed this call; then hovering keeps the native rule.
+ if(playback&&mem<uint8_t>(0x46e3e0)==0xe8&&0x46e3e5+mem<int32_t>(0x46e3e1)==0x46d590){
+  uint8_t code[5]={0xe8};mem<int32_t>((uintptr_t)code+1)=(int32_t)((uintptr_t)observerHover-0x46e3e5);if(!patch(0x46e3e0,code,5))return false;
  }
  if(!playback){if(mem<uint8_t>(0x471fa8)!=0xe8||0x471fad+mem<int32_t>(0x471fa9)!=0x46c380)return false;uint8_t hud[5]={0xe8};mem<int32_t>((uintptr_t)hud+1)=(int32_t)((uintptr_t)observerHud-0x471fad);if(!patch(0x471fa8,hud,5))return false;}
 #ifdef MYTH_PERF_TEST

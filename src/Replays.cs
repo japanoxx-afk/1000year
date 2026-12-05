@@ -60,22 +60,41 @@ namespace Myth {
  public sealed class ReplayLibrary:Form {
   ListBox list=new ListBox();Label detail=new Label(),location=new Label();Timer refreshTimer=new Timer();string directory;bool fullscreen;string[] listed=new string[0];
   public ReplayLibrary(string game,bool full){
-   directory=game;fullscreen=full;Text="천년의신화 리플레이";ClientSize=new Size(760,440);StartPosition=FormStartPosition.CenterParent;Font=new Font("맑은 고딕",10);
-   list.SetBounds(20,20,720,220);Controls.Add(list);location.SetBounds(20,250,720,45);Controls.Add(location);detail.SetBounds(20,300,720,55);Controls.Add(detail);
-   var play=new Button{Text="재생",Bounds=new Rectangle(20,380,160,40)};Controls.Add(play);
-   var open=new Button{Text="파일 열기",Bounds=new Rectangle(195,380,160,40)};Controls.Add(open);
-   var folder=new Button{Text="저장 폴더",Bounds=new Rectangle(370,380,160,40)};Controls.Add(folder);
-   var refresh=new Button{Text="새로고침",Bounds=new Rectangle(545,380,160,40)};Controls.Add(refresh);
+   directory=game;fullscreen=full;Text="천년의신화 리플레이";ClientSize=new Size(860,690);StartPosition=FormStartPosition.CenterParent;Font=new Font("맑은 고딕",10);
+   list.SetBounds(20,20,820,244);Controls.Add(list);location.SetBounds(20,272,820,45);Controls.Add(location);
+   // Play time, map, players and factions of the selected recording: up to eight player lines.
+   detail.SetBounds(20,322,820,292);detail.BorderStyle=BorderStyle.FixedSingle;detail.Padding=new Padding(12,10,12,10);detail.Font=new Font("맑은 고딕",11);detail.BackColor=Color.White;Controls.Add(detail);
+   var play=new Button{Text="재생",Bounds=new Rectangle(20,630,160,40)};Controls.Add(play);
+   var open=new Button{Text="파일 열기",Bounds=new Rectangle(195,630,160,40)};Controls.Add(open);
+   var folder=new Button{Text="저장 폴더",Bounds=new Rectangle(370,630,160,40)};Controls.Add(folder);
+   var refresh=new Button{Text="새로고침",Bounds=new Rectangle(545,630,160,40)};Controls.Add(refresh);
    refresh.Click+=(s,e)=>RefreshLibrary(true);
    Directory.CreateDirectory(Replays.Library);
    list.Format+=(s,e)=>e.Value=Path.GetFileName(Convert.ToString(e.ListItem));list.FormattingEnabled=true;
-   list.SelectedIndexChanged+=(s,e)=>{try{var i=ReplayArchive.Read((string)list.SelectedItem,null);detail.Text=DateTime.Parse(i.RecordedAt).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")+"\r\n"+((long)(i.LastTick-i.FirstTick)*i.TickMilliseconds/1000)+"초 · 명령 플레이어 "+i.Players.Length+"명";}catch(Exception ex){detail.Text=ex.Message;}};
+   list.SelectedIndexChanged+=(s,e)=>{try{ReplayDetails d;var i=ReplayArchive.Read((string)list.SelectedItem,null,out d);detail.Text=Describe(i,d);}catch(Exception ex){detail.Text=ex.Message;}};
    play.Click+=(s,e)=>{if(list.SelectedItem!=null)Start((string)list.SelectedItem);};
    list.DoubleClick+=(s,e)=>{if(list.SelectedItem!=null)Start((string)list.SelectedItem);};
    open.Click+=(s,e)=>{using(var d=new OpenFileDialog{Filter="천년의신화 리플레이|*.mythreplay",InitialDirectory=Replays.Library})if(d.ShowDialog(this)==DialogResult.OK)Start(d.FileName);};
    folder.Click+=(s,e)=>Process.Start(new ProcessStartInfo(Replays.Library){UseShellExecute=true});
    RefreshLibrary(true);refreshTimer.Interval=2000;refreshTimer.Tick+=(s,e)=>RefreshLibrary(false);refreshTimer.Start();
    Activated+=(s,e)=>RefreshLibrary(false);FormClosed+=(s,e)=>refreshTimer.Dispose();
+  }
+  public static string Duration(long seconds){
+   if(seconds>=3600)return (seconds/3600)+"시간 "+(seconds/60%60)+"분 "+(seconds%60)+"초";
+   return seconds>=60?(seconds/60)+"분 "+(seconds%60)+"초":seconds+"초";
+  }
+  public static string Describe(ReplayInfo info,ReplayDetails details){
+   var text=new System.Text.StringBuilder();
+   text.Append("기록 시각   ").Append(DateTime.Parse(info.RecordedAt).ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")).Append("\r\n");
+   text.Append("플레이 시간   ").Append(Duration((long)(info.LastTick-info.FirstTick)*info.TickMilliseconds/1000)).Append("\r\n");
+   if(details==null){text.Append("명령을 내린 플레이어 ").Append(info.Players.Length).Append("명");return text.ToString();}
+   text.Append("맵   ").Append(details.Map==""?"(이름 없음)":details.Map).Append("  (").Append(details.Width).Append("×").Append(details.Height).Append(")\r\n");
+   text.Append("참가   ").Append(details.Players.Length).Append("명 (사람 ").Append(details.Players.Count(p=>p.Human)).Append("명)\r\n");
+   foreach(var p in details.Players){
+    string name=!p.Human?"컴퓨터":p.Name!=""?p.Name:"사람";
+    text.Append("    P").Append(p.Slot+1).Append("  ").Append(name).Append("  ·  ").Append(p.Nation==""?"진영 미확인":p.Nation).Append("\r\n");
+   }
+   return text.ToString().TrimEnd();
   }
   public void RefreshLibrary(bool recover){
    try{

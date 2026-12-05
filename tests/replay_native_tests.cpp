@@ -40,6 +40,26 @@ int main(){
  mem<int32_t>(dead+0x9c)=0;mem<uint8_t>(dead+0x324)=1;mem<uint8_t>(dead+0x1c)=0;
  {ObserverUnits view;assert(mem<uint8_t>(enemy+0x1c)==1&&mem<uint32_t>(enemy+0x60)==239);assert(!mem<uint8_t>(embarked+0x1c)&&!mem<uint8_t>(dead+0x1c));mem<uint32_t>(enemy+0x60)=240;}
  assert(!mem<uint8_t>(enemy+0x1c)&&mem<uint32_t>(enemy+0x60)==240&&observerDrawn[1]==1);
+ // Minimap dots use a separate local flag (+20): shown for the stage, then restored. Embarked/dead units stay hidden.
+ mem<uint32_t>(enemy+0x20)=0;mem<uint32_t>(embarked+0x20)=0;mem<uint32_t>(dead+0x20)=0;
+ {ObserverDots dots;assert(mem<uint32_t>(enemy+0x20)==1&&!mem<uint32_t>(embarked+0x20)&&!mem<uint32_t>(dead+0x20));}
+ assert(!mem<uint32_t>(enemy+0x20));
+ mem<uint32_t>(enemy+0x20)=1;{ObserverDots dots;}assert(mem<uint32_t>(enemy+0x20)==1);mem<uint32_t>(enemy+0x20)=0;
+ playback=false;{ObserverDots dots;assert(!mem<uint32_t>(enemy+0x20));}playback=true;
+ // Player names: a recording's table replaces the loader's "computer" labels; old recordings label several humans by slot.
+ {wchar_t temp[MAX_PATH];GetTempPathW(MAX_PATH,temp);std::wstring savedRoot=root;root=std::wstring(temp)+L"MythNames-"+std::to_wstring(GetCurrentProcessId());CreateDirectoryW(root.c_str(),nullptr);
+  auto name=[](unsigned slot){return (char*)(0x7a0d38+slot*15);};auto player=[](unsigned slot){return 0xb137bc+slot*0x33d4;};
+  for(unsigned i=0;i<8;++i){strcpy_s(name(i),15,i?"cpu":"local");mem<uint8_t>(player(i))=0;mem<uint8_t>(player(i)+2)=1;}
+  mem<uint8_t>(player(0))=2;mem<uint8_t>(player(0)+2)=0;mem<uint8_t>(player(1))=1;mem<uint8_t>(player(1)+2)=0;mem<uint8_t>(player(2))=3;
+  assert(playerHuman(0)&&playerHuman(1)&&!playerHuman(2)&&playerPresent(2)&&!playerPresent(3));
+  restoreNames();assert(!strcmp(name(0),"\xc7\xc3\xb7\xb9\xc0\xcc\xbe\xee 1")&&!strcmp(name(1),"\xc7\xc3\xb7\xb9\xc0\xcc\xbe\xee 2")&&!strcmp(name(2),"cpu"));
+  strcpy_s(name(0),15,"local");strcpy_s(name(1),15,"cpu");mem<uint8_t>(player(1)+2)=1;restoreNames();assert(!strcmp(name(0),"local")&&!strcmp(name(1),"cpu")); // one human keeps the loader's name
+  strcpy_s(name(0),15,"host");strcpy_s(name(1),15,"guest");name(2)[0]=0;saveNames();
+  strcpy_s(name(0),15,"local");strcpy_s(name(1),15,"cpu");strcpy_s(name(2),15,"cpu");restoreNames();
+  assert(!strcmp(name(0),"host")&&!strcmp(name(1),"guest")&&!strcmp(name(2),"cpu"));
+  DeleteFileW((root+L"\\names.bin").c_str());RemoveDirectoryW(root.c_str());root=savedRoot;
+  for(unsigned i=0;i<8;++i){memset(name(i),0,15);mem<uint8_t>(player(i))=0;mem<uint8_t>(player(i)+2)=0;}
+ }
  // Exercise the real x86 sound filter: positional combat reaches native queue.
  soundQueueContinue=(uintptr_t)soundFixture;auto sound=(int(__cdecl*)(int,int,int))observerSoundQueue;
  assert(sound(20,0,0)==1&&positionalSounds==0);assert(sound(20,12,17)==42&&positionalSounds==1);assert(sound(20,0,17)==42&&positionalSounds==2);
