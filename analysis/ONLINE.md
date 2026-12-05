@@ -29,3 +29,13 @@ The engine sets the floor to 0 (`onlineTurnDelay`): below 100 ms ping the host s
 Battle command buttons are 16-byte entries at `7A12C0`, filled once by `420AC0` with `420A50(type, icon, flag, KEY, key, &label, 0)` (`+6` virtual key, `+7` lower case, `+8` label pointer). A key press goes through the input queue (`78C2E8`) to `7CA360` and `4234E5` compares it with `+6` of the button in each panel slot. Labels come from text.dat through the pointer table at `CA1B3C` (8 bytes per label, label 12000 + 100 × index).
 
 `native/button_keys.h` changes 사수 (hold position, label 13700, entry 22 at `7A1420`, filled at `420CEE`) from O to H, in the table and in the pushes that fill it, each only if it still holds O. Keys are local: commands, not keys, go over the network and into replays. Note that 격려 설정 (entry 43) also uses H; a unit showing both buttons reaches only the first one by key.
+
+
+## Korean IDs
+
+`004AE6E0` validates the sign-up/login ID and password (callers at 004AC372 and friends, message
+"숫자, 영문만을 이용하여 아이디를 만들수 있습니다"). It accepts ASCII letters/digits and has a full EUC-KR branch
+(Hangul lead bytes accepted, Hanja `CA..FD` and the `AD`/`AE` symbol rows rejected), but its first test
+`004AE6EE test al,0x80 / jne 004AE75F` rejected every high byte before that branch. `onlineKoreanNames`
+(online.h) replaces those 4 bytes with NOPs when community networking is installed. The server keeps names
+as EUC-KR in a 20-byte field.
