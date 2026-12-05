@@ -23,3 +23,9 @@ Multiplayer is lockstep with 50 ms turns (`4DEC84`). When the host starts the ga
 The `max(100, …)` floor (`mov edx,0x64` at `4858B1`) makes every game below 100 ms ping use 200 ms → 5 turns, i.e. a quarter of a second between a click and the units moving, although the clamp already guarantees 4. Observed on the relay: ping ≈ 20–45 ms, message `0x101` carrying 200, the joiner's turn N answered by the host's turn N about 196 ms later.
 
 The engine sets the floor to 0 (`onlineTurnDelay`): below 100 ms ping the host sends 100 → 4 turns (200 ms); at 100 ms and above nothing changes. Emulated on the V1.070KR code: ping 10–99 → 200 ms / 5 turns before, 100 ms / 4 turns after; 100–199 → 5 turns both; 250 → 7 both. Only the host's value is used and the clamp is unchanged, so a host with this engine and joiners without it (or the other way round) still agree on the number of turns. Going below 4 turns would need the clamp changed in every copy and is not done.
+
+## Command button hotkeys (2026-12-06)
+
+Battle command buttons are 16-byte entries at `7A12C0`, filled once by `420AC0` with `420A50(type, icon, flag, KEY, key, &label, 0)` (`+6` virtual key, `+7` lower case, `+8` label pointer). A key press goes through the input queue (`78C2E8`) to `7CA360` and `4234E5` compares it with `+6` of the button in each panel slot. Labels come from text.dat through the pointer table at `CA1B3C` (8 bytes per label, label 12000 + 100 × index).
+
+`native/button_keys.h` changes 사수 (hold position, label 13700, entry 22 at `7A1420`, filled at `420CEE`) from O to H, in the table and in the pushes that fill it, each only if it still holds O. Keys are local: commands, not keys, go over the network and into replays. Note that 격려 설정 (entry 43) also uses H; a unit showing both buttons reaches only the first one by key.
