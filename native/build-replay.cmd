@@ -18,5 +18,5 @@ if /I "%~1"=="perf-test" set "extra=/DMYTH_SYNC_TEST /DMYTH_PERF_TEST /DMYTH_REP
 if /I "%~1"=="perf-test" set "output=MythRenderPerf"
 if /I "%~1"=="perf-baseline" set "extra=/DMYTH_SYNC_TEST /DMYTH_PERF_TEST /DMYTH_REPLAY_TEST /DMYTH_TEXT_NO_CACHE"
 if /I "%~1"=="perf-baseline" set "output=MythRenderPerfBaseline"
-cl /nologo /utf-8 /std:c++17 /EHsc /W4 /O2 /MT /LD %extra% native\replay.cpp /Fo:dist\native\%output%.obj /Fe:dist\native\%output%.dll /link user32.lib gdi32.lib ole32.lib strmiids.lib
+cl /nologo /utf-8 /std:c++17 /EHsc /W4 /O2 /MT /LD /DMMP2P_EMBEDDED %extra% native\replay.cpp native\mmp2p.c /Fo:dist\native\ /Fe:dist\native\%output%.dll /link user32.lib gdi32.lib ole32.lib strmiids.lib ws2_32.lib
 exit /b %errorlevel%

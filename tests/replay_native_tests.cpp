@@ -46,6 +46,31 @@ int main(){
  assert(!mem<uint32_t>(enemy+0x20));
  mem<uint32_t>(enemy+0x20)=1;{ObserverDots dots;}assert(mem<uint32_t>(enemy+0x20)==1);mem<uint32_t>(enemy+0x20)=0;
  playback=false;{ObserverDots dots;assert(!mem<uint32_t>(enemy+0x20));}playback=true;
+ // Online play: viewport of a scaled window, export lookup that bypasses import hooks, and the lobby address.
+ {int vx,vy,vw,vh;onlineLetterbox=0;onlineInteger=0;onlineViewport(1280,720,640,480,vx,vy,vw,vh);assert(vx==0&&vy==0&&vw==1280&&vh==720);
+  onlineLetterbox=1;onlineViewport(1280,720,640,480,vx,vy,vw,vh);assert(vx==160&&vy==0&&vw==960&&vh==720);onlineViewport(1024,1024,640,480,vx,vy,vw,vh);assert(vx==0&&vy==128&&vw==1024&&vh==768);
+  onlineInteger=1;onlineViewport(1920,1080,640,480,vx,vy,vw,vh);assert(vx==320&&vy==60&&vw==1280&&vh==960);onlineLetterbox=-1;onlineInteger=0;
+  assert(onlineClean("akansas.synology.me",20)&&!onlineClean("akansas.synology.me.",20)&&!onlineClean("",20)&&!onlineClean("a b",20));
+  HMODULE user=GetModuleHandleA("user32.dll");assert(onlineExport(user,"GetWindowInfo")==(void*)GetProcAddress(user,"GetWindowInfo")&&!onlineExport(user,"NoSuchFunction"));
+  // The game addresses below must fall inside the reserved fixture range, not this test image's own code.
+  auto reserved=[](uintptr_t a){return a>=(uintptr_t)fixtureAddressSpace&&a<(uintptr_t)fixtureAddressSpace+sizeof(fixtureAddressSpace);};
+  if(!reserved(0x49e3ad)||!reserved(0x4e1edc)){std::cout<<"NOTE: online address fixtures skipped (test image overlaps 49E3AD)\n";}else{
+  size_t kept=edits.size();
+  strcpy_s((char*)0x4e1df8,20,"hqteam.hqteam.net");strcpy_s((char*)0x4e1e0c,16,"211.233.83.20");strcpy_s((char*)0x4e1ebc,16,"211.233.83.21");strcpy_s((char*)0x4e1ecc,16,"chat.hqteam.net");
+  mem<uint32_t>(0x49f9b9)=0x4e1ecc;mem<uint32_t>(0x49e3ad)=0x4e1df8;
+  for(uintptr_t site:{0x49e435,0x49f218}){mem<uint8_t>(site)=0x68;mem<uint32_t>(site+1)=6112;mem<uint8_t>(site+5)=0x89;}
+  SetEnvironmentVariableA("MYTH_HQNET_HOST","akansas.synology.me");SetEnvironmentVariableA("MYTH_HQNET_IP","112.159.73.235");SetEnvironmentVariableA("MYTH_HQNET_PORT","70000");
+  assert(!onlineAddress()&&!strcmp((char*)0x4e1df8,"hqteam.hqteam.net")); // invalid port: nothing changes
+  SetEnvironmentVariableA("MYTH_HQNET_PORT","6114");assert(onlineAddress());
+  assert(!strcmp((char*)0x4e1df8,"akansas.synology.me")&&!strcmp((char*)0x4e1e0c,"112.159.73.235")&&!strcmp((char*)0x4e1ebc,"112.159.73.235")&&!strcmp((char*)0x4e1ecc,"chat.hqteam.net"));
+  assert(mem<uint32_t>(0x49f9b9)==0x4e1df8&&mem<uint32_t>(0x49e436)==6114&&mem<uint32_t>(0x49f219)==6114&&mem<uint8_t>(0x49e435)==0x68&&mem<uint8_t>(0x49e43a)==0x89);
+  assert(!onlineAddress()); // an executable that is not the original layout is left alone
+  SetEnvironmentVariableA("MYTH_HQNET_HOST",nullptr);edits.resize(kept);
+  // Input boxes: only the exact native call is replaced.
+  memcpy((void*)0x4a4eb9,"\x8b\x46\x1c\x89\x4e\x04\x50\xff\x15\x20\x02\x4d\x00",13);assert(onlineEditBoxes()&&mem<uint8_t>(0x4a4ec0)==0xe8&&mem<uint8_t>(0x4a4ec5)==0x90&&0x4a4ec5+mem<int32_t>(0x4a4ec1)==(uintptr_t)onlineEditHook);
+  assert(!onlineEditBoxes());edits.resize(kept);
+  std::cout<<"PASS: online lobby address and input box call site\n";}
+ }
  // Player names: a recording's table replaces the loader's "computer" labels; old recordings label several humans by slot.
  {wchar_t temp[MAX_PATH];GetTempPathW(MAX_PATH,temp);std::wstring savedRoot=root;root=std::wstring(temp)+L"MythNames-"+std::to_wstring(GetCurrentProcessId());CreateDirectoryW(root.c_str(),nullptr);
   auto name=[](unsigned slot){return (char*)(0x7a0d38+slot*15);};auto player=[](unsigned slot){return 0xb137bc+slot*0x33d4;};

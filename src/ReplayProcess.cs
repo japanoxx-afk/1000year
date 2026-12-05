@@ -23,6 +23,8 @@ namespace Myth {
    var start=new ProcessStartInfo(executable){WorkingDirectory=Path.GetDirectoryName(executable),UseShellExecute=false};
    start.EnvironmentVariables["MYTH_REPLAY_DIR"]=session;start.EnvironmentVariables["MYTH_REPLAY_MODE"]=mode??(playback?"play":"record");
    start.EnvironmentVariables["MYTH_MUSIC_VOLUME_FILE"]=Core.MusicVolumeFile;
+   // Online play: the engine points the lobby at the community server and relays DirectPlay through it (native/online.h).
+   if(!playback&&settings.CommunityServer){start.EnvironmentVariables["MYTH_HQNET_HOST"]=Core.OnlineHost;start.EnvironmentVariables["MYTH_HQNET_IP"]=Core.OnlineIp();start.EnvironmentVariables["MYTH_HQNET_PORT"]=Core.OnlinePort.ToString();start.EnvironmentVariables["MYTH_RELAY_SERVER"]=Core.OnlineHost;start.EnvironmentVariables["MYTH_RELAY_PORT"]=Core.RelayPort.ToString();}
    string keys="";try{keys=Hotkeys.Engine(settings.KeyBindings);}catch(FormatException ex){Core.Log("단축키 설정 무시: "+ex.Message);}
    start.EnvironmentVariables["MYTH_KEYMAP"]=keys;start.EnvironmentVariables["MYTH_HERO_BAR"]=settings.HeroBar?"1":"0";start.EnvironmentVariables["MYTH_CLIP_CURSOR"]=settings.ClipCursor?"1":"0";
    var process=Process.Start(start);

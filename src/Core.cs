@@ -7,7 +7,7 @@ using System.Diagnostics;
 namespace Myth {
  public sealed class Edit { public int Offset; public string Before,After,Note; }
  public sealed class Recipe { public string SourceSHA256,OutputSHA256,AppendHex; public Edit[] Edits; }
- public sealed class Settings { public string GameDirectory=""; public int Mode=3; public bool Fullscreen=false; public bool AutoUpdate=true; public bool RecordReplay=true; public int MusicVolume=100; public bool Stretch=false; public bool HeroBar=true; public bool SingleCpu=false; public bool ClipCursor=true; public string KeyBindings=""; }
+ public sealed class Settings { public string GameDirectory=""; public int Mode=3; public bool Fullscreen=false; public bool AutoUpdate=true; public bool RecordReplay=true; public int MusicVolume=100; public bool Stretch=false; public bool HeroBar=true; public bool SingleCpu=false; public bool ClipCursor=true; public string KeyBindings=""; public bool CommunityServer=true; }
 
  // Local key translation for the injected engine. A binding "ORIGINAL=NEW"
  // makes the NEW physical key perform the game's ORIGINAL key. The original key
@@ -47,6 +47,12 @@ namespace Myth {
  }
  public static class Core {
   public const string Version="0.7.5";
+  // Community server for "인터넷 대전" (HQnet lobby) and the DirectPlay relay. Server code: japanoxx-afk/rts-arena-launcher deploy/mmyth-live.
+  public const string OnlineHost="akansas.synology.me",OnlineFallbackIp="112.159.73.235";public const int OnlinePort=6114,RelayPort=6116;
+  public static string OnlineIp(){
+   try{var lookup=System.Threading.Tasks.Task.Run(()=>System.Net.Dns.GetHostAddresses(OnlineHost));if(lookup.Wait(2500))foreach(var address in lookup.Result)if(address.AddressFamily==System.Net.Sockets.AddressFamily.InterNetwork)return address.ToString();}catch(Exception){}
+   return OnlineFallbackIp;
+  }
   public static string Home=AppDomain.CurrentDomain.BaseDirectory;
   public static string UserHome=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"1000year");
   public static string Hash(string path) {using(var s=File.OpenRead(path))using(var h=SHA256.Create())return BitConverter.ToString(h.ComputeHash(s)).Replace("-","").ToLowerInvariant();}

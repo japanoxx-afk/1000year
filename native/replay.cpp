@@ -13,6 +13,9 @@
 #include <cmath>
 #include <dshow.h>
 
+// DirectPlay relay (mmp2p.c, a C translation unit of this DLL).
+extern "C" int mmp2p_start_with(const char* directory,const char* server,int port,int log);
+
 namespace {
 #include "text_mask.h"
 template<class T> T& mem(uintptr_t p) {return *reinterpret_cast<T*>(p);}
@@ -667,6 +670,7 @@ bool jump(uintptr_t where,void* target,size_t length){
  memset(b,0x90,length);b[0]=0xe9;mem<int32_t>((uintptr_t)b+1)=(int32_t)((uintptr_t)target-where-5);
  return patch(where,b,length);
 }
+#include "online.h"
 bool install(){
  wchar_t dir[32768],mode[16];
  if(!GetEnvironmentVariableW(L"MYTH_REPLAY_DIR",dir,32768))return true;
@@ -686,13 +690,14 @@ bool install(){
   if(memcmp((void*)0x45bbb0,"\xa1\xa0\x54\x6c\x00",5)||memcmp((void*)0x45bc80,"\xa1\xa0\x54\x6c\x00",5)||memcmp((void*)0x45bcd0,"\x51\xa1\xa0\x54\x6c\x00",6)||memcmp((void*)0x45bdb0,"\x83\xec\x10\x8b\x15",5))return false;
   if(!jump(0x45bbb0,(void*)fileMusicPlay,5)||!jump(0x45bc80,(void*)fileMusicStop,5)||!jump(0x45bcd0,(void*)fileMusicPause,6)||!jump(0x45bdb0,(void*)fileMusicTrack,9))return false;
  }
+ installOnline();
  if(hudOnly){
   if(mem<uint8_t>(0x471fa8)!=0xe8||0x471fad+mem<int32_t>(0x471fa9)!=0x46c380)return false;
   uint8_t call[5]={0xe8};mem<int32_t>((uintptr_t)call+1)=(int32_t)((uintptr_t)observerHud-0x471fad);if(!patch(0x471fa8,call,5))return false;
 #ifdef MYTH_HUD_TEST
   if(!jump(0x470cd1,(void*)loopHook,7)||!jump(0x48d170,(void*)pathHook,5))return false;
 #endif
-  status("HUD_READY");return true;
+  status("HUD_READY");startOnlineRelay();return true;
  }
  if(playback){
   FILE* f=_wfopen((root+L"\\commands.bin").c_str(),L"rb");if(!f)return false;
@@ -758,7 +763,7 @@ bool install(){
 #endif
  if(!jump(0x470cd1,(void*)loopHook,7)||!patch(0x46c6a9,timer,5)||!patch(0x46c69c,call,5)||!jump(0x48d170,(void*)pathHook,5)||
     !jump(0x4353a1,(void*)packetHook,6)||!jump(0x435356,(void*)queueHook,7)||!jump(0x46c5a0,(void*)advanceHook,8))return false;
- status("READY");return true;
+ status("READY");startOnlineRelay();return true;
 }
 }
 BOOL WINAPI DllMain(HINSTANCE module,DWORD reason,LPVOID){
