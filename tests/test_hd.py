@@ -55,6 +55,16 @@ print('PASS minimap camera footprint includes full-width terrain')
 put(0xcecc60,480);assert run(0x468140,(900,700),stop=0x468146)==0
 assert struct.unpack('<I',u.mem_read(0x208004,4))[0]==900-DX
 assert struct.unpack('<I',u.mem_read(0x208008,4))[0]==700+UP
+FX,FY=(W-520)//2,H-19
+if name!='portable':
+ # The undrawn strip of the centred HUD (source x<520, rows 460..479) is not HUD.
+ u.reg_write(UC_X86_REG_EAX,7);assert run(0x468140,(DX+100,DY+470),stop=0x468146)==4 and u.reg_read(UC_X86_REG_EAX)==0
+ assert run(0x468140,(DX+530,DY+470),stop=0x468146)==0          # its right block is
+ # The bar frame at the bottom centre maps to source rows 461..479 (native subtracts H-480 from y).
+ assert run(0x468140,(FX+6,H-12),stop=0x468146)==0
+ assert struct.unpack('<II',u.mem_read(0x208004,8))==(6,H-12)
+ assert run(0x468140,(FX-1,H-12),stop=0x468146)==0
+ assert struct.unpack('<i',u.mem_read(0x208004,4))[0]==FX-1-DX
 print('PASS HUD transparency hit test maps display coordinates to source coordinates')
 
 # Resources right-align using the complete numeric width, including changing digits.
@@ -118,18 +128,19 @@ def capture_bar(uc,address,size,data):
 hook=u.hook_add(UC_HOOK_CODE,capture_bar)
 assert run(0x48b810,ecx=player)==4
 u.hook_del(hook)
-assert len(bar)==1 and bar[0][:4]==(surface,(W-510)//2,H-12,0x603000),bar
+assert len(bar)==1 and bar[0][:4]==(surface,FX+6,H-12,0x603000),bar
 assert bar[0][5]==0x11
-print('PASS bottom red bar is centred at the bottom of the screen:',name)
-# The HUD background is blitted centred vertically at the right edge, from the cleared panel file.
-assert bytes(u.mem_read(0x4deaac,16))==b'fnt\\pannelc.spr\0'
+print('PASS bottom red bar sits in its frame at the bottom centre:',name)
+# The HUD background: HUD centred vertically at the right edge, the bar frame at the bottom centre.
 put(0xcecc60,480);put(0x115e300,H);put(0x115e2fc,W);put(0x651504,0x604000);put(0x65181c,surface)
 bar=[]
 hook=u.hook_add(UC_HOOK_CODE,capture_bar)
 u.emu_start(0x46c500,0x46c54c,count=100000)
 u.hook_del(hook)
-assert len(bar)==1 and bar[0][:4]==(surface,DX,DY,0x604000),bar
-print('PASS HUD background is centred vertically at the right edge:',name)
+parts=[(x,y,src,struct.unpack('<4I',u.mem_read(rect,16)),flags) for _,x,y,src,rect,flags in bar]
+assert parts==[(DX,DY,0x604000,(0,0,640,460),0x11),(DX+520,DY+460,0x604000,(520,460,640,480),0x11),(FX,FY,0x604000,(0,461,520,480),0x11)],parts
+assert u.reg_read(UC_X86_REG_EAX)==0
+print('PASS HUD centred vertically at the right edge, bar frame at the bottom centre:',name)
 # Resource layout must not cover the freshly rendered terrain with a black bar.
 put(vtable+0x14,blit);clears=[]
 def capture_clear(uc,address,size,data):
