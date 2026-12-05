@@ -697,7 +697,7 @@ bool install(){
 #ifdef MYTH_HUD_TEST
   if(!jump(0x470cd1,(void*)loopHook,7)||!jump(0x48d170,(void*)pathHook,5))return false;
 #endif
-  status("HUD_READY");startOnlineRelay();return true;
+  status("HUD_READY");return true;
  }
  if(playback){
   FILE* f=_wfopen((root+L"\\commands.bin").c_str(),L"rb");if(!f)return false;
@@ -763,7 +763,7 @@ bool install(){
 #endif
  if(!jump(0x470cd1,(void*)loopHook,7)||!patch(0x46c6a9,timer,5)||!patch(0x46c69c,call,5)||!jump(0x48d170,(void*)pathHook,5)||
     !jump(0x4353a1,(void*)packetHook,6)||!jump(0x435356,(void*)queueHook,7)||!jump(0x46c5a0,(void*)advanceHook,8))return false;
- status("READY");startOnlineRelay();return true;
+ status("READY");return true;
 }
 }
 BOOL WINAPI DllMain(HINSTANCE module,DWORD reason,LPVOID){

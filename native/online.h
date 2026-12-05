@@ -99,13 +99,30 @@ bool onlineEditBoxes(){
  if(memcmp((void*)0x4a4eb9,"\x8b\x46\x1c\x89\x4e\x04\x50",7)||memcmp((void*)0x4a4ec0,"\xff\x15\x20\x02\x4d\x00",6))return false;
  uint8_t code[6]={0xe8,0,0,0,0,0x90};mem<int32_t>((uintptr_t)code+1)=(int32_t)((uintptr_t)onlineEditHook-0x4a4ec5);return patch(0x4a4ec0,code,6);
 }
-DWORD WINAPI onlineRelayThread(void*){
+// The relay replaces Winsock imports of dpwsockx.dll. Loading that DLL ahead of time would raise Windows'
+// "DirectPlay is required" prompt for people who never play online, so wait until the game itself creates a
+// DirectPlay object: CoCreateInstance(CLSID_DirectPlay at 4D1428) is called at 4B3CFA (through ebx, loaded at
+// 4B3CE1), 4B3DF1 and 4B43DC, always before the provider opens a socket. The call sites are replaced rather
+// than the import slot (4D02C4), which cnc-ddraw rewrites whenever a library is loaded.
+void onlineRelayStart(){
+ static bool started=false;if(started)return;started=true;
  char server[128]{},portText[16]{},directory[MAX_PATH*3]{};
- if(!GetEnvironmentVariableA("MYTH_RELAY_SERVER",server,sizeof(server))||!server[0])return 0;
+ if(!GetEnvironmentVariableA("MYTH_RELAY_SERVER",server,sizeof(server))||!server[0])return;
  GetEnvironmentVariableA("MYTH_RELAY_PORT",portText,sizeof(portText));
- if(!WideCharToMultiByte(CP_ACP,0,(root+L"\\").c_str(),-1,directory,sizeof(directory),nullptr,nullptr))return 0;
- mmp2p_start_with(directory,server,atoi(portText),1);return 0;
+ if(!WideCharToMultiByte(CP_ACP,0,(root+L"\\").c_str(),-1,directory,sizeof(directory),nullptr,nullptr))return;
+ mmp2p_start_with(directory,server,atoi(portText),1);
 }
-// After a successful install only: the relay code lives in this DLL, which is unloaded when install fails.
-void startOnlineRelay(){if(playback)return;HANDLE thread=CreateThread(nullptr,0,onlineRelayThread,nullptr,0,nullptr);if(thread)CloseHandle(thread);}
-void installOnline(){if(playback)return;onlineAddress();onlineEditBoxes();}
+HRESULT __stdcall onlineCreate(const GUID* clsid,void* outer,DWORD context,const GUID* iid,void** object){
+ HRESULT result=mem<HRESULT(__stdcall*)(const GUID*,void*,DWORD,const GUID*,void**)>(0x4d02c4)(clsid,outer,context,iid,object);
+ if(SUCCEEDED(result)&&clsid&&!memcmp(clsid,(void*)0x4d1428,16))onlineRelayStart();
+ return result;
+}
+bool onlineRelayHooks(){
+ char server[128]{};if(!GetEnvironmentVariableA("MYTH_RELAY_SERVER",server,sizeof(server))||!server[0])return false; // relay switched off
+ if(memcmp((void*)0x4b3ce1,"\x8b\x1d\xc4\x02\x4d\x00",6)||memcmp((void*)0x4b3df1,"\xff\x15\xc4\x02\x4d\x00",6)||memcmp((void*)0x4b43dc,"\xff\x15\xc4\x02\x4d\x00",6))return false;
+ uint8_t load[6]={0xbb,0,0,0,0,0x90};mem<uint32_t>((uintptr_t)load+1)=(uint32_t)(uintptr_t)onlineCreate; // mov ebx,onlineCreate
+ if(!patch(0x4b3ce1,load,6))return false;
+ for(uintptr_t site:{0x4b3df1,0x4b43dc}){uint8_t code[6]={0xe8,0,0,0,0,0x90};mem<int32_t>((uintptr_t)code+1)=(int32_t)((uintptr_t)onlineCreate-site-5);if(!patch(site,code,6))return false;}
+ return true;
+}
+void installOnline(){if(playback)return;onlineAddress();onlineEditBoxes();onlineRelayHooks();}

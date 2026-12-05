@@ -69,6 +69,18 @@ int main(){
   // Input boxes: only the exact native call is replaced.
   memcpy((void*)0x4a4eb9,"\x8b\x46\x1c\x89\x4e\x04\x50\xff\x15\x20\x02\x4d\x00",13);assert(onlineEditBoxes()&&mem<uint8_t>(0x4a4ec0)==0xe8&&mem<uint8_t>(0x4a4ec5)==0x90&&0x4a4ec5+mem<int32_t>(0x4a4ec1)==(uintptr_t)onlineEditHook);
   assert(!onlineEditBoxes());edits.resize(kept);
+  // Relay: started by the game's own DirectPlay creation, through all three call sites.
+  SetEnvironmentVariableA("MYTH_RELAY_SERVER",nullptr);memcpy((void*)0x4b3ce1,"\x8b\x1d\xc4\x02\x4d\x00",6);memcpy((void*)0x4b3df1,"\xff\x15\xc4\x02\x4d\x00",6);memcpy((void*)0x4b43dc,"\xff\x15\xc4\x02\x4d\x00",6);
+  assert(!onlineRelayHooks()&&mem<uint8_t>(0x4b3ce1)==0x8b); // relay switched off: untouched
+  SetEnvironmentVariableA("MYTH_RELAY_SERVER","relay.test");mem<uint8_t>(0x4b43dc)=0x90;assert(!onlineRelayHooks()&&mem<uint8_t>(0x4b3ce1)==0x8b);mem<uint8_t>(0x4b43dc)=0xff;
+  assert(onlineRelayHooks()&&mem<uint8_t>(0x4b3ce1)==0xbb&&mem<uint32_t>(0x4b3ce2)==(uint32_t)(uintptr_t)onlineCreate&&mem<uint8_t>(0x4b3ce6)==0x90);
+  assert(mem<uint8_t>(0x4b3df1)==0xe8&&0x4b3df6+mem<int32_t>(0x4b3df2)==(uintptr_t)onlineCreate&&mem<uint8_t>(0x4b43dc)==0xe8&&0x4b43e1+mem<int32_t>(0x4b43dd)==(uintptr_t)onlineCreate);
+  // The wrapper forwards to the import slot; a successful DirectPlay creation starts the relay (no server here: nothing starts).
+  SetEnvironmentVariableA("MYTH_RELAY_SERVER",nullptr);
+  static int created=0;struct Fixture{static HRESULT __stdcall create(const GUID*,void*,DWORD,const GUID*,void** object){++created;*object=nullptr;return S_OK;}};
+  mem<void*>(0x4d02c4)=(void*)Fixture::create;GUID other{};void* made=(void*)1;assert(onlineCreate(&other,nullptr,7,&other,&made)==S_OK&&created==1&&!made);
+  assert(onlineCreate((const GUID*)0x4d1428,nullptr,7,&other,&made)==S_OK&&created==2);
+  SetEnvironmentVariableA("MYTH_RELAY_SERVER",nullptr);edits.resize(kept);
   std::cout<<"PASS: online lobby address and input box call site\n";}
  }
  // Player names: a recording's table replaces the loader's "computer" labels; old recordings label several humans by slot.
