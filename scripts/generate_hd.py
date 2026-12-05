@@ -15,7 +15,10 @@ W,H=(1280,720) if args.wide else (800,600) if args.svga else (1024,768)
 # Render terrain beneath the HUD as well: its transparent upper region must
 # expose the world rather than an unpainted legacy 128-pixel sidebar.
 VW=W
-DX,DY=W-640,H-480
+# 0.7.6: the 480-pixel HUD sits at the right edge, centred vertically.
+DX,DY=W-640,(H-480)//2
+UP=H-480-DY
+BAR=510
 source=pathlib.Path(args.source).read_bytes()
 assert hashlib.sha256(source).hexdigest()=='1b70b78e8ec040697fced744cbc5f0d2a7ff3477cce35fce3185200f031ceabf', 'Unsupported executable'
 p=pefile.PE(data=source);b=bytearray(source);edits=[]
@@ -77,15 +80,20 @@ def hook(addr,length,code):
 cursor=0
 from terrain_cache import install as install_terrain_cache
 terrain_cache=install_terrain_cache(globals())
-# Background remains a 640x480 resource. Blit into the lower-right corner, preserving source pitch.
+# Background remains a 640x480 resource. Blit centred vertically at the right edge, preserving source pitch.
+# The native y argument is H-480 (screen height minus image height); replace it with DY.
 hook(0x46c503,5,'mov eax,640; jmp 0x46c508')
-hook(0x46c546,6,f'push {DX}; push edx; call dword ptr [edi+0x1c]; jmp 0x46c54c')
+hook(0x46c546,6,f'mov dword ptr [esp],{DY}; push {DX}; push edx; call dword ptr [edi+0x1c]; jmp 0x46c54c')
+# The background is fnt\\pannelc.spr: pannel.spr with its bottom-left strip (x 0..519, y 460..479)
+# made transparent. The launcher derives it from the player's own pannel.spr (Core.Prepare).
+patch(0x4deaac,b'fnt\\pannelc.spr\0','cleared HUD background without the bottom strip')
 d(0x49de72,467+DX,'minimap shared x')
 d(0x49de79,385+DY,'minimap shared y')
 # Mini-map is drawn into the original-coordinate background surface before that surface is translated.
-hook(0x46c247,5,f'sub dword ptr [0x7a2ce8],{DX}; call 0x46c460; add dword ptr [0x7a2ce8],{DX}; jmp 0x46c24c')
+# The native draw subtracts H-480 from y; adding UP leaves the original-surface y.
+hook(0x46c247,5,f'sub dword ptr [0x7a2ce8],{DX}; add dword ptr [0x7a2cec],{UP}; call 0x46c460; sub dword ptr [0x7a2cec],{UP}; add dword ptr [0x7a2ce8],{DX}; jmp 0x46c24c')
 # Transparent HUD-background pixel hit testing maps both display axes back to the original surface.
-hook(0x468140,6,f'sub dword ptr [esp+4],{DX}; mov edx,dword ptr [0xcecc60]; jmp 0x468146')
+hook(0x468140,6,f'sub dword ptr [esp+4],{DX}; add dword ptr [esp+8],{UP}; mov edx,dword ptr [0xcecc60]; jmp 0x468146')
 # Retain original menu resolution. Battle initialization switches the renderer and surfaces.
 d(0x4dec88,2,'native menu mode')
 for a,x in [(0x4aedd3,640),(0x4aedd8,480),(0x47158c,480),(0x471591,640)]:d(a,x,'native menu dimensions')
@@ -93,7 +101,8 @@ hook(0x46afd0,5,'pushad; cmp dword ptr [0x115e2f8],4; je ready; call 0x41c9a0; p
 d(0x447a4f,373+DY,'day-night dial y')
 d(0x447a54,593+DX,'day-night dial x')
 d(0x48b862,H-12,'bottom resource bar y')
-hook(0x48b866,6,f'push {DX+6}; push eax; call dword ptr [ecx+0x1c]; jmp 0x48b86c')
+# The red bar (510x12 surface, filled from the left) is centred at the bottom of the screen.
+hook(0x48b866,6,f'push {(W-BAR)//2}; push eax; call dword ptr [ecx+0x1c]; jmp 0x48b86c')
 d(0x43168e,H-35,'bottom tooltip text y')
 # Mini-map camera footprint scales with the world viewport, keeping map projection unchanged.
 hook(0x49d702,7,f'imul eax,eax,{VW}; xor edx,edx; mov ecx,512; div ecx; mov word ptr [esi+0x2284c],ax; jmp 0x49d709')

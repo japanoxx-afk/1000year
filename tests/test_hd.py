@@ -6,7 +6,7 @@ from unicorn import Uc,UC_ARCH_X86,UC_MODE_32
 from unicorn.x86_const import *
 name=sys.argv[3] if len(sys.argv)>3 else 'hd'
 W,H=(1280,720) if name=='wide' else (800,600) if name=='svga' else (640,480) if name=='portable' else (1024,768)
-VW=W;DX=W-640;DY=H-480
+VW=W;DX=W-640;DY=(H-480)//2;UP=H-480-DY
 r=json.loads(pathlib.Path('compat/'+name+'.json').read_text())
 s=pathlib.Path(sys.argv[1]).read_bytes();assert hashlib.sha256(s).hexdigest()==r['SourceSHA256']
 b=bytearray(s)
@@ -54,7 +54,7 @@ print('PASS minimap camera footprint includes full-width terrain')
 # Test the background translation trampoline restores the original return path.
 put(0xcecc60,480);assert run(0x468140,(900,700),stop=0x468146)==0
 assert struct.unpack('<I',u.mem_read(0x208004,4))[0]==900-DX
-assert struct.unpack('<I',u.mem_read(0x208008,4))[0]==700
+assert struct.unpack('<I',u.mem_read(0x208008,4))[0]==700+UP
 print('PASS HUD transparency hit test maps display coordinates to source coordinates')
 
 # Resources right-align using the complete numeric width, including changing digits.
@@ -78,9 +78,10 @@ assert run(0x49d900,(mx+80,my+40,0x601000,0x601004),0x7a2ce8)==20
 assert u.reg_read(UC_X86_REG_EAX)==1
 assert struct.unpack('<H',u.mem_read(0x601000,2))[0]==37
 assert struct.unpack('<H',u.mem_read(0x601004,2))[0]==61
-assert run(0x49d900,(mx+80,my+40-(H-480)//2,0x601000,0x601004),0x7a2ce8)==20
-assert u.reg_read(UC_X86_REG_EAX)==0
-print('PASS relocated minimap click projects correctly; previous centered location is rejected')
+if UP:
+ assert run(0x49d900,(mx+80,my+40+UP,0x601000,0x601004),0x7a2ce8)==20
+ assert u.reg_read(UC_X86_REG_EAX)==0
+print('PASS centred minimap click projects correctly; previous lower-right location is rejected')
 
 # Stub GDI measurement and capture TextOut arguments while executing the hint hook.
 from unicorn import UC_HOOK_CODE
@@ -117,9 +118,18 @@ def capture_bar(uc,address,size,data):
 hook=u.hook_add(UC_HOOK_CODE,capture_bar)
 assert run(0x48b810,ecx=player)==4
 u.hook_del(hook)
-assert len(bar)==1 and bar[0][:4]==(surface,DX+6,H-12,0x603000),bar
+assert len(bar)==1 and bar[0][:4]==(surface,(W-510)//2,H-12,0x603000),bar
 assert bar[0][5]==0x11
-print('PASS bottom red bar follows the lower-right HUD in both axes:',name)
+print('PASS bottom red bar is centred at the bottom of the screen:',name)
+# The HUD background is blitted centred vertically at the right edge, from the cleared panel file.
+assert bytes(u.mem_read(0x4deaac,16))==b'fnt\\pannelc.spr\0'
+put(0xcecc60,480);put(0x115e300,H);put(0x115e2fc,W);put(0x651504,0x604000);put(0x65181c,surface)
+bar=[]
+hook=u.hook_add(UC_HOOK_CODE,capture_bar)
+u.emu_start(0x46c500,0x46c54c,count=100000)
+u.hook_del(hook)
+assert len(bar)==1 and bar[0][:4]==(surface,DX,DY,0x604000),bar
+print('PASS HUD background is centred vertically at the right edge:',name)
 # Resource layout must not cover the freshly rendered terrain with a black bar.
 put(vtable+0x14,blit);clears=[]
 def capture_clear(uc,address,size,data):
