@@ -141,6 +141,8 @@ parts=[(x,y,src,struct.unpack('<4I',u.mem_read(rect,16)),flags) for _,x,y,src,re
 assert parts==[(DX,DY,0x604000,(0,0,640,460),0x11),(DX+520,DY+460,0x604000,(520,460,640,480),0x11),(FX,FY,0x604000,(0,461,520,480),0x11)],parts
 assert u.reg_read(UC_X86_REG_EAX)==0
 print('PASS HUD centred vertically at the right edge, bar frame at the bottom centre:',name)
+assert bytes(u.mem_read(0x46c22e,5))==b'\x90'*5
+print('PASS bottom-right game logo is not drawn:',name)
 # Resource layout must not cover the freshly rendered terrain with a black bar.
 put(vtable+0x14,blit);clears=[]
 def capture_clear(uc,address,size,data):

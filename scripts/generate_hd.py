@@ -92,6 +92,11 @@ result=rects+48
 blits=''.join(f'push 0x11; push {rects+16*i}; push ebx; push {y}; push {x}; push esi; call dword ptr [edi+0x1c]; test eax,eax; jz ok{i}; mov dword ptr [{result}],eax; ok{i}: '
  for i,(x,y) in enumerate([(DX,DY),(DX+520,DY+460),(FX,FY)]))
 hook(0x46c503,5,'mov eax,640; jmp 0x46c508')
+# 0046C22E draws sprite 23 (fnt\\imjin2.spr, the 80x33 game logo) at (W-width, [CA106C]-height-40), the bottom-right
+# corner. The lower-right HUD used to cover it; with the HUD centred it showed through. Skip the draw (args stay balanced:
+# the caller's add esp,0x10 at 0046C239 removes them).
+assert bytes(b[p.get_offset_from_rva(0x46c22e-0x400000):][:5])==b'\xe8'+(0x46a420-0x46c233).to_bytes(4,'little',signed=True)
+patch(0x46c22e,b'\x90'*5,'hide the bottom-right game logo')
 hook(0x46c546,6,f'add esp,16; push esi; mov esi,edx; mov dword ptr [{result}],0; {blits}mov eax,dword ptr [{result}]; pop esi; jmp 0x46c54c')
 d(0x49de72,467+DX,'minimap shared x')
 d(0x49de79,385+DY,'minimap shared y')
