@@ -111,6 +111,7 @@ static const char *ip_text(u_long nip, char *out)
 }
 
 static int is_vip(u_long nip) { return (ntohl(nip) & VIP_MASK) == VIP_NET; }
+static void trace(const char *what, u_long vip, u_short port, const char *data, int n);
 
 /* ---------- 소켓 표 ---------- */
 static sock_t *sock_find(SOCKET s, int create)
