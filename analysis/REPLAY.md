@@ -74,3 +74,9 @@ Three observer gaps had the same cause: local-player state that the earlier corr
 The replay list reads map, size, players and factions from the initial save itself (`ReplayArchive.Describe`), so it also works for earlier recordings: map block at file offset `46` (name `+8`, width/height `+8C/+8E`); the state block `A6E9A8` (`C034C` bytes) is located from the end of the file (`13C` + `168` bytes and one `904`-byte record per live unit follow it) and validated by the eight player slot/bit bytes at `B137BC + n × 33D4`. Factions are named from each player's starting worker type (23/7, 20/31, 4/21), which also resolves a random pick.
 
 Verified: x86 fixture tests for the dot flag and name table; archive tests for names and a synthetic save; the parser against three retained recordings (two skirmish, one two-human match). **Not verified in the running game**: clicking and minimap behaviour rest on the disassembly above.
+
+## Every player's hero announcements in playback
+
+Producing a hero (`45E860`, type flag `+B60D34 & 8`) and losing one (`40E546`) show the announcement panel `453280` on object `78D028`: portrait, name and a voice line picked by `4916C0` (read-only lookup in the message table `D43EF8`). Both paths first compare the unit owner `+76` with the local player `CBDC3C` (`45E8ED jne`, `40E559 jne`), so a replay only showed the recorder's heroes. The loss path also marks the alert location (`42C5E0`). In a live match these run on one PC only, so they cannot feed the simulation; the RNG draw before the production check (`45E88A`) is outside the skipped code and unchanged.
+
+Playback removes both branches when the original bytes are present (an unexpected executable keeps the native rule). `tests/test_hero_notice.py ORIGINAL_EXE` checks the skipped code builds only stack arguments and calls `4916C0`/`453280`/`42C5E0`, and that the 133 functions they reach never write `A6EA5C` or `A6EA60`. **Not verified in the running game.**
