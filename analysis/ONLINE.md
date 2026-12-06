@@ -39,3 +39,17 @@ Battle command buttons are 16-byte entries at `7A12C0`, filled once by `420AC0` 
 `004AE6EE test al,0x80 / jne 004AE75F` rejected every high byte before that branch. `onlineKoreanNames`
 (online.h) replaces those 4 bytes with NOPs when community networking is installed. The server keeps names
 as EUC-KR in a 20-byte field.
+
+## HUD right-click cancel (native/hud_cancel.h)
+
+Right-clicking a unit/research button queues the button command with the right-button bit
+(`423970`..`423A38`: `A6EF82`=command, `A6EF84|=4`, `A6EF80`=0); `46ECDE` sends it with flag 1, and the
+production branch `461784` (`[order+0x38C]==1`) removes one reservation of that type from the building's
+list (`+0x41C`, 12-byte entries, count `+0xF0`, max 20) through `439590` and refunds it.
+
+- The recipe rally hook at `46CCF0` runs after the HUD buttons in the same frame and replaced that command
+  with a rally order. `rallyGate` keeps the rally only when nothing is pending or the pending command is
+  the cursor default (`A6EF84==8`).
+- `439590` removes the first matching reservation (the one in production). `cancelLatest` replaces the call
+  at `4617CA` and removes the last one, so waiting reservations are cancelled before the one in production.
+  This is a simulation rule: every player needs the same engine.
