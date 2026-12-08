@@ -53,3 +53,19 @@ list (`+0x41C`, 12-byte entries, count `+0xF0`, max 20) through `439590` and ref
 - `439590` removes the first matching reservation (the one in production). `cancelLatest` replaces the call
   at `4617CA` and removes the last one, so waiting reservations are cancelled before the one in production.
   This is a simulation rule: every player needs the same engine.
+
+## Score board after leaving
+
+- The in-game menu's quit button (`41E268`, menu state `0x17`) queues command `0x55` (`435040`) and
+  sets the countdown `B2EB78 = 20`; when it runs out `46C6C7` calls `472F20` (menu result 8 at `472A35`
+  calls it too). Online (`F6F3D8 == 1`) that function wrote the result (`B8DD2C`/`B90068`) and went
+  straight to the post-game lobby screen `0x140`: a player who left never saw the score board.
+- Victory (`0x18`→`0x19`, `448530` returns `0x1C`) and defeat (`0x1A`→`0x1B`, `448560`) reach the
+  board through state `0x1C` (`472770`: display mode, `4397E0`) and `0x1D` (`4727D0`: `42C630`,
+  board `439CC0`, then the online result and `0x140`). With `A6EF5C != 1` that result is the same as
+  `472F20`'s (too short / dropped `CED8E8` / observer race 6 → `3`, otherwise defeat `2` and the
+  score), except that `4727D0` also counts tick 1500 itself as too short. The offline branch of
+  `472E90` already quits this way (`A6EF5C = 0`, next `0x1C`).
+- `onlineScoreboard` (online.h) replaces the online branch at `472F33` with the same route:
+  `A6EF5C = 0`, `CECC38 = 0x1C`, state `0x8C`, `46C8B0`. Local screens only.
+  Test: `tests/test_leave_scoreboard.py EXE` (original and every recipe executable).
