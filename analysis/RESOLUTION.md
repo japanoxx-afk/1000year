@@ -119,3 +119,12 @@ HUD의 480px 높이 배경을 y=(H-480)/2에 배치한다. 720p에서는 y=120�
 - 0048B866: 빨간 막대(510×12)는 테두리 안 원래 자리 (FX+6, H-12) = 테두리 (+6, +7).
 - 640×480(portable)은 바꾸지 않는다. 이전 실행본은 `replay-{hd,wide,svga}-0.7.5.json` 으로 남겨 그때 기록한 리플레이를 재생한다.
 - 시험: `tests/test_hd.py` (세 번의 Blt 좌표·영역, 막대 좌표, 미니맵 클릭, 투명 판정 세 경우).
+
+## Victory / defeat banner and the campaign stage map (engine, 2026-12-15)
+
+`native/menu_fixes.h`, installed for recording and playback; both are optional (an unexpected executable keeps the native behaviour) and neither touches the simulation.
+
+- **Banner.** States `0x18`/`0x1A` load `yfnt\winlogo.spr` / `loselogo.spr` and their `T*logo` shade (`448580`); `448750` draws each frame with `4B2430(0,0,w,h,frame)` (`4487EC`) and `4B0F50(0,0,w,h,frame)` (`44881F`). On a battle screen larger than the sprite the banner sat at the top left. The two calls go to wrappers that pass `((W-w)/2,(H-h)/2)` from `115E2FC`/`115E300`. Neither blitter clips, so the offset is 0 unless the screen is larger than the sprite.
+- **Stage map** (state `0x0F`, `41B3D0`). One wide picture scrolled by `4E6608` (entry positions `0/-640/-1280/-1920`, `41B33F..`). The arrows (`4E9730`, `4E7208`) and the 5-pixel screen-edge strips (`4E64C0`, `4E6568`) add or subtract one from the speed `4E9AF8` per frame while held, it decays by one per frame afterwards, and `41B6E9` calls `41BA80(speed)` (move, clamp to `[W-width,0]`, return 1 at an end). Distance is therefore quadratic in the number of frames held: nothing ties it to the clock, so today a normal press overshoots the second chapter (the Goguryeo missions could not be reached). `stageScroll` replaces that call: a press moves one chapter (640 px in 300 ms by `GetTickCount`), holding repeats after 600 ms, and it returns 1 so the game keeps its own speed at zero. `41BA80` still performs the move, the clamp and the scroll sound.
+
+`tests/test_menu_fixes.py EXE...` checks the sites on the original and every recipe build and runs the scroll logic at 20–1000 frames per second and four screen widths. **Not verified in the running game.**
