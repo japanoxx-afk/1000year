@@ -69,3 +69,27 @@ list (`+0x41C`, 12-byte entries, count `+0xF0`, max 20) through `439590` and ref
 - `onlineScoreboard` (online.h) replaces the online branch at `472F33` with the same route:
   `A6EF5C = 0`, `CECC38 = 0x1C`, state `0x8C`, `46C8B0`. Local screens only.
   Test: `tests/test_leave_scoreboard.py EXE` (original and every recipe executable).
+
+## Player colours in the game room (2026-12-24)
+
+`native/team_colors.h`; `tests/test_team_colors.py [--room yfnt\titlelobby.spr] EXE...` checks every address below on the original and the resolution builds, the dot ellipse against the real room picture, and runs the colour rules on the host.
+
+**How a colour is drawn.** Sprites use palette indices 237..239 for the owner's colour. Every draw goes through a 256-byte table per owner slot at `4D893C + slot*256`, the identity except for those three indices: slot 0 blue (237), 1 red (234), 2 orange (219), 3 purple (222), 4 cyan (225), 5 yellow (228), 6 green (231), 7 white (216). Start-up (`4724C0` → `41C120`) derives, once, nine brightness levels at `64CD00 + (slot*9 + level)*256` (`41BD40`) and two highlight tables at `4E9B00` / `4EA300` (`41BE30`, `41BEC0`). The minimap dot comes from eight immediates in `4172E0` (`EF EB 87 E0 E3 E6 E9 FB`). The simulation reads none of it. The engine keeps a copy of the three entries of every table as start-up built them and, for slot *s* with colour *c*, writes the entries of slot *c* into slot *s* — no palette search, exact for every brightness level.
+
+**The room** (state 5, `43B280` enter / `43B6A0` step, also used to set up a single-player battle when word `[4DECC0]` ≠ 0). Background `yfnt\titlelobby.spr` has a column "색" with one dot per slot at (176, 41 + 24·row) in the fixed order above; names are at (26, 32 + 24·row), the ready marks at x 298. Slot rows are 6 bytes at `79C5D0` (`+0` nation: 0 empty, 6 closed; `+5` alliance), DirectPlay ids at `79C5B0[slot]`, own slot `[CBDC3C]`. The step returns −1 while the room stays, 1 on start, 2 on back (`43C4A0` gets the same value). Mouse: `D375B0` x, `D375B4` y, `D375B8` button.
+
+- The background draw (`4B0D30` at `43B8EE`, back surface locked: bits `[115F80C]`, pitch `[115E308]`) is wrapped; afterwards the dot of the colour a slot holds is copied over that slot's dot (an ellipse inside the wooden ring, which is the same picture in every row).
+- A click on a dot (own slot; the host or a single player also the computer slots) takes the next colour that no other player in the room holds. The table stays a permutation: the empty slot that held the colour gets the old one.
+
+**Everybody sees the same.** The host owns the table. An unknown message type ends in the game's message box (`487D02` → `4AFD00`), so nothing new can be sent to a game without this code. The table travels in the game's own ping instead (type `0x108`, `{0x108, clock [B60CF8], 4, slot}`, 16 bytes; the host pings once a second in the room, `43C8C2`): 12 more bytes `{"MCL1", kind, slot, colour, 0, colours[8]}`.
+
+| | sender | receiver without this code |
+|---|---|---|
+| kind 1, to all | host: on every change (guaranteed) and once a second | a player answers with a normal pong (`485A00` → `486E30`); the clock is the host's, so the host gets one more valid sample |
+| kind 2, to the host only | a player who clicked | the host ignores pings (`485A00`) |
+
+A request is never broadcast: other players would answer it with pongs carrying the requester's clock and the host would average those into its ping (`485970`, which decides the command delay). The host takes the slot from the sender's DirectPlay id, not from the message. A player learns the host's id from the sender of a kind-1 ping, so with a host that lacks this code the dots cannot be clicked and everybody keeps the fixed colours. The receiver `487CD0` is wrapped at both call sites (`4B5109` DirectPlay, `48695E`) and always runs afterwards.
+
+**When it applies.** Entering the room resets to the fixed order; "back" resets again; "start" keeps the table for the battle, and the first pass of the main loop outside a battle after it (states 3, 22, 23, 0x18, 0x1A, 0x1C, 0x1D count as the battle) restores the fixed order, so a campaign or a loaded game never shows the colours of the last room.
+
+**Limits.** A player whose game lacks this code (older launcher) sees the fixed colours. Replays are drawn with the fixed colours (the choice is not recorded yet). **Not verified in the running game**: the dots, the click and two real clients.
