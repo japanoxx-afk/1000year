@@ -96,3 +96,11 @@ With one unit selected (`A7957C == 1`, handles at `A79580`) the selection stage 
 - `407AF0` (`407B01 jne 407BF7`): the animated part of building types 0x4A and 0x10 (per-race art of the owner, which stays in `EDX`).
 
 A replay therefore showed production and research only in the recorder's buildings (the local player type 6 already bypasses the first two checks). In playback the three branches are replaced by NOPs, only when the bytes are the original ones. The routines read the unit and draw; a live match runs them on one PC only. `tests/test_replay_panel.py EXE` checks the bytes, that the three routines are reached from the panel only and that none of the 75 functions they reach writes the RNG. Not verified in the running game.
+
+## One recording per battle (2026-12-29)
+
+Until now a game process recorded once: `finish()` set `completed`, `advanceHook` then passed every later tick straight through, and the second and later battles of the same launch (the normal case in the internet lobby) had no replay. The launcher reported nothing, so players saw "the replay is sometimes not saved". Other ways a match ends without a replay: the engine stops with `ERROR: ...` in `status.txt`, or the game is killed during the battle (`RECORDING n tick` stays, `commands.partial` has no end record).
+
+Now `finish()` in recording mode only clears the per-recording state (`frames`, `frame`, `commands`); the first tick of the next battle calls `begin()`, which calls `nextRecording()`: it makes `<session>-<n>` (n = 2, 3, ...) next to the launcher's session folder, copies `identity.json` there with `RecordedAt` set to the current UTC time, points the private save path (`checkpoint`) at its `initial.dat` and switches `recordRoot` - the folder for `commands.partial`, `names.bin`, `timing.txt` and `status.txt`. Everything else (control, music status, relay log) stays in the launcher's folder. Without `identity.json` (launcher not recording) or when the folder cannot be made, recording stops as before. Test builds keep the single recording.
+
+Both launchers publish every finished session under `R\` (`Replays.Recover`), so the C# launcher picks the extra folders up at its next start; the RTS-Arena launcher also publishes them while the game runs. Not verified in the running game.
