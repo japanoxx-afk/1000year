@@ -40,7 +40,7 @@ class ReplayArchiveTests {
    int units=stateAt+state+after;save[units+0x75]=49;save[units+0x76]=0;save[units+unit+0x75]=23;save[units+unit+0x76]=0;save[units+2*unit+0x75]=31;save[units+2*unit+0x76]=1;
    var details=ReplayArchive.Describe(save,info.PlayerNames);
    Check(details!=null&&details.Map=="[N4] 요새"&&details.Width==120&&details.Height==160,"map name and size");
-   Check(details.Players.Length==2&&details.Players[0].Slot==0&&details.Players[0].Human&&details.Players[0].Nation=="고구려"&&details.Players[0].Name=="방장","random pick resolved from the starting worker");
+   Check(details.Players.Length==2&&details.Players[0].Slot==0&&details.Players[0].Human&&details.Players[0].Nation=="고려"&&details.Players[0].Name=="방장","faction 4 is 고려 although it starts with the 고구려 worker");
    Check(details.Players[1].Slot==1&&!details.Players[1].Human&&details.Players[1].Nation=="백제","computer player and faction");
    save[stateAt+players+3]=0;details=ReplayArchive.Describe(save,null);Check(details!=null&&details.Players.Length==0&&details.Map=="[N4] 요새","unknown layout keeps the map and lists no players");
    if(args.Length>0){var actual=ReplayArchive.InspectCommands(File.ReadAllBytes(args[0]));Check(actual.Frames>0,"actual game trace");Console.WriteLine("Actual game: "+actual.Frames+" frames, tick "+actual.LastTick);}
